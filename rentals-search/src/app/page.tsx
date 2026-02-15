@@ -13,6 +13,7 @@ import Header from "@/components/Header";
 import FilterBar from "@/components/FilterBar";
 import ListingSidebar from "@/components/ListingSidebar";
 import PropertyDetail from "@/components/PropertyDetail";
+import NeighborhoodPills from "@/components/NeighborhoodPills";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
   ssr: false,
@@ -38,6 +39,11 @@ export default function HomePage() {
     null
   );
   const [flyToProperty, setFlyToProperty] = useState<Property | null>(null);
+  const [flyToLocation, setFlyToLocation] = useState<{
+    lat: number;
+    lng: number;
+    zoom: number;
+  } | null>(null);
   const [showMobileList, setShowMobileList] = useState(false);
 
   const filteredProperties = useMemo(() => {
@@ -71,6 +77,14 @@ export default function HomePage() {
     setFlyToProperty(property);
     setTimeout(() => setFlyToProperty(null), 1000);
   }, []);
+
+  const handleNeighborhoodSelect = useCallback(
+    (lat: number, lng: number, zoom: number) => {
+      setFlyToLocation({ lat, lng, zoom });
+      setTimeout(() => setFlyToLocation(null), 1500);
+    },
+    []
+  );
 
   return (
     <div className="h-screen flex flex-col">
@@ -117,6 +131,7 @@ export default function HomePage() {
             onPropertyClick={handlePropertyClick}
             onPropertyHover={handlePropertyHover}
             flyToProperty={flyToProperty}
+            flyToLocation={flyToLocation}
           />
 
           {/* Search as I move toggle */}
@@ -143,6 +158,9 @@ export default function HomePage() {
               Search as I move the map
             </button>
           </div>
+
+          {/* Neighborhood quick-jump */}
+          <NeighborhoodPills onSelect={handleNeighborhoodSelect} />
 
           {/* Mobile toggle */}
           <div className="lg:hidden absolute bottom-6 left-1/2 -translate-x-1/2 z-[400]">
@@ -221,6 +239,19 @@ export default function HomePage() {
         <PropertyDetail
           property={selectedProperty}
           onClose={() => setSelectedProperty(null)}
+          similarProperties={allFilteredProperties
+            .filter(
+              (p) =>
+                p.id !== selectedProperty.id &&
+                (p.neighborhood === selectedProperty.neighborhood ||
+                  Math.abs(p.price - selectedProperty.price) < 1000)
+            )
+            .slice(0, 4)}
+          onSelectSimilar={(p) => {
+            setSelectedProperty(p);
+            setFlyToProperty(p);
+            setTimeout(() => setFlyToProperty(null), 1000);
+          }}
         />
       )}
     </div>

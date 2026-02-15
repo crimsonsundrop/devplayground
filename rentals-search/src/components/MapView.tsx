@@ -19,6 +19,7 @@ interface MapViewProps {
   onPropertyClick: (property: Property) => void;
   onPropertyHover: (id: string | null) => void;
   flyToProperty: Property | null;
+  flyToLocation: { lat: number; lng: number; zoom: number } | null;
 }
 
 function buildPopupHTML(property: Property): string {
@@ -60,6 +61,7 @@ export default function MapView({
   onPropertyClick,
   onPropertyHover,
   flyToProperty,
+  flyToLocation,
 }: MapViewProps) {
   const mapRef = useRef<L.Map | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -224,6 +226,16 @@ export default function MapView({
       duration: 0.8,
     });
   }, [flyToProperty]);
+
+  // Fly to location (for neighborhood quick jumps)
+  useEffect(() => {
+    if (!flyToLocation || !mapRef.current) return;
+    mapRef.current.flyTo(
+      [flyToLocation.lat, flyToLocation.lng],
+      flyToLocation.zoom,
+      { duration: 1 }
+    );
+  }, [flyToLocation]);
 
   return <div ref={containerRef} className="w-full h-full" />;
 }

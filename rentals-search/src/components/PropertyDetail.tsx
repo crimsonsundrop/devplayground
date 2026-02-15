@@ -26,11 +26,15 @@ import {
 interface PropertyDetailProps {
   property: Property;
   onClose: () => void;
+  similarProperties?: Property[];
+  onSelectSimilar?: (property: Property) => void;
 }
 
 export default function PropertyDetail({
   property,
   onClose,
+  similarProperties = [],
+  onSelectSimilar,
 }: PropertyDetailProps) {
   const [imageIndex, setImageIndex] = useState(0);
   const [isFavorited, setIsFavorited] = useState(false);
@@ -275,6 +279,44 @@ export default function PropertyDetail({
                 </div>
               </div>
             </div>
+
+            {/* Similar listings */}
+            {similarProperties.length > 0 && (
+              <div className="border-t border-border pt-5 mt-5">
+                <h4 className="text-sm font-bold mb-3">Similar Listings Nearby</h4>
+                <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+                  {similarProperties.map((sim) => (
+                    <button
+                      key={sim.id}
+                      onClick={() => onSelectSimilar?.(sim)}
+                      className="flex-shrink-0 w-[200px] rounded-xl border border-border overflow-hidden hover:shadow-md transition-shadow text-left"
+                    >
+                      <img
+                        src={sim.images[0]}
+                        alt={sim.title}
+                        className="w-full h-[110px] object-cover"
+                      />
+                      <div className="p-2.5">
+                        <div className="font-bold text-sm">
+                          {formatPrice(sim.price)}
+                          <span className="text-text-muted font-medium text-[10px]">
+                            /mo
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-text-secondary truncate">
+                          {sim.neighborhood}
+                        </p>
+                        <div className="flex items-center gap-1.5 text-[10px] text-text-muted mt-1">
+                          <span>{bedroomLabel(sim.bedrooms)}</span>
+                          <span className="w-0.5 h-0.5 rounded-full bg-border-strong" />
+                          <span>{bathroomLabel(sim.bathrooms)}</span>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
