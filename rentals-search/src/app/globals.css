@@ -82,6 +82,15 @@ body {
   display: none;
 }
 
+.leaflet-popup-close-button {
+  display: none !important;
+}
+
+.property-popup .leaflet-popup-content-wrapper {
+  padding: 0 !important;
+  overflow: hidden;
+}
+
 .price-marker {
   background: white;
   border: 2px solid #e2e8f0;
@@ -242,6 +251,15 @@ input[type="range"]::-webkit-slider-thumb {
   100% {
     background-position: 200% 0;
   }
+}
+
+/* No scrollbar utility */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 .skeleton {

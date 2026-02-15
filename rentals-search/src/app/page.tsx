@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useMemo, useRef } from "react";
+import { useState, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { Property, MapBounds, Filters, SortOption } from "@/types/property";
 import { properties as allProperties } from "@/data/properties";
@@ -18,7 +18,10 @@ const MapView = dynamic(() => import("@/components/MapView"), {
   ssr: false,
   loading: () => (
     <div className="w-full h-full bg-surface-muted flex items-center justify-center">
-      <div className="text-sm text-text-muted font-medium">Loading map...</div>
+      <div className="flex flex-col items-center gap-3">
+        <div className="w-10 h-10 border-3 border-border border-t-text-primary rounded-full animate-spin" />
+        <p className="text-sm text-text-muted font-medium">Loading map...</p>
+      </div>
     </div>
   ),
 });
@@ -27,6 +30,7 @@ export default function HomePage() {
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [sort, setSort] = useState<SortOption>("newest");
   const [mapBounds, setMapBounds] = useState<MapBounds | null>(null);
+  const [searchOnMove, setSearchOnMove] = useState(true);
   const [hoveredPropertyId, setHoveredPropertyId] = useState<string | null>(
     null
   );
@@ -37,9 +41,13 @@ export default function HomePage() {
   const [showMobileList, setShowMobileList] = useState(false);
 
   const filteredProperties = useMemo(() => {
-    const filtered = filterProperties(allProperties, filters, mapBounds);
+    const filtered = filterProperties(
+      allProperties,
+      filters,
+      searchOnMove ? mapBounds : null
+    );
     return sortProperties(filtered, sort);
-  }, [filters, sort, mapBounds]);
+  }, [filters, sort, mapBounds, searchOnMove]);
 
   const allFilteredProperties = useMemo(() => {
     const filtered = filterProperties(allProperties, filters, null);
@@ -79,12 +87,12 @@ export default function HomePage() {
         {/* Sidebar - desktop */}
         <div className="hidden lg:block w-[420px] xl:w-[460px] border-r border-border flex-shrink-0 overflow-hidden">
           <div className="h-full flex flex-col">
-            <div className="px-4 py-2.5 border-b border-border bg-white">
+            <div className="px-4 py-2.5 border-b border-border bg-white flex items-center justify-between">
               <p className="text-xs text-text-muted font-medium">
                 <span className="font-bold text-text-primary">
                   {filteredProperties.length}
                 </span>{" "}
-                results in map area
+                {searchOnMove ? "results in map area" : "total results"}
               </p>
             </div>
             <div className="flex-1 overflow-hidden">
@@ -110,6 +118,31 @@ export default function HomePage() {
             onPropertyHover={handlePropertyHover}
             flyToProperty={flyToProperty}
           />
+
+          {/* Search as I move toggle */}
+          <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[400]">
+            <button
+              onClick={() => setSearchOnMove(!searchOnMove)}
+              className={`px-4 py-2.5 rounded-full text-xs font-semibold shadow-lg transition-all flex items-center gap-2 border ${
+                searchOnMove
+                  ? "bg-white text-text-primary border-border hover:shadow-xl"
+                  : "bg-text-primary text-white border-text-primary hover:bg-gray-800"
+              }`}
+            >
+              <div
+                className={`w-8 h-[18px] rounded-full relative transition-colors ${
+                  searchOnMove ? "bg-text-primary" : "bg-gray-400"
+                }`}
+              >
+                <div
+                  className={`w-3.5 h-3.5 rounded-full bg-white absolute top-[2px] transition-transform ${
+                    searchOnMove ? "translate-x-[16px]" : "translate-x-[2px]"
+                  }`}
+                />
+              </div>
+              Search as I move the map
+            </button>
+          </div>
 
           {/* Mobile toggle */}
           <div className="lg:hidden absolute bottom-6 left-1/2 -translate-x-1/2 z-[400]">

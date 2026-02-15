@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useCallback, useMemo } from "react";
+import { useEffect, useRef, useCallback } from "react";
 import L from "leaflet";
 import { Property, MapBounds } from "@/types/property";
-import { formatPrice, LA_CENTER, DEFAULT_ZOOM } from "@/lib/utils";
+import {
+  formatPrice,
+  bedroomLabel,
+  bathroomLabel,
+  LA_CENTER,
+  DEFAULT_ZOOM,
+} from "@/lib/utils";
 
 interface MapViewProps {
   properties: Property[];
@@ -13,6 +19,37 @@ interface MapViewProps {
   onPropertyClick: (property: Property) => void;
   onPropertyHover: (id: string | null) => void;
   flyToProperty: Property | null;
+}
+
+function buildPopupHTML(property: Property): string {
+  const typeLabel =
+    property.propertyType.charAt(0).toUpperCase() +
+    property.propertyType.slice(1);
+  return `
+    <div style="width:280px;cursor:pointer;font-family:Inter,-apple-system,sans-serif;" data-popup-id="${property.id}">
+      <div style="position:relative;">
+        <img src="${property.images[0]}" alt="${property.title}" style="width:100%;height:160px;object-fit:cover;display:block;" />
+        <div style="position:absolute;top:8px;left:8px;">
+          <span style="padding:3px 8px;background:rgba(255,255,255,0.9);border-radius:6px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">${typeLabel}</span>
+        </div>
+      </div>
+      <div style="padding:12px;">
+        <div style="font-weight:700;font-size:16px;margin-bottom:2px;">
+          ${formatPrice(property.price)}<span style="color:#94a3b8;font-weight:500;font-size:12px;">/mo</span>
+        </div>
+        <p style="font-size:12px;color:#64748b;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+          ${property.address}, ${property.neighborhood}
+        </p>
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#64748b;">
+          <span style="font-weight:600;">${bedroomLabel(property.bedrooms)}</span>
+          <span style="width:4px;height:4px;border-radius:50%;background:#cbd5e1;display:inline-block;"></span>
+          <span style="font-weight:600;">${bathroomLabel(property.bathrooms)}</span>
+          <span style="width:4px;height:4px;border-radius:50%;background:#cbd5e1;display:inline-block;"></span>
+          <span style="font-weight:600;">${property.sqft.toLocaleString()} sqft</span>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 export default function MapView({
@@ -27,6 +64,7 @@ export default function MapView({
   const mapRef = useRef<L.Map | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const markersRef = useRef<Map<string, L.Marker>>(new Map());
+  const propertiesMapRef = useRef<Map<string, Property>>(new Map());
   const boundsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const emitBounds = useCallback(
@@ -52,9 +90,12 @@ export default function MapView({
     const map = L.map(containerRef.current, {
       center: [LA_CENTER.lat, LA_CENTER.lng],
       zoom: DEFAULT_ZOOM,
-      zoomControl: true,
+      zoomControl: false,
       attributionControl: false,
     });
+
+    // Zoom control positioned top-right
+    L.control.zoom({ position: "topright" }).addTo(map);
 
     L.tileLayer(
       "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
@@ -74,9 +115,7 @@ export default function MapView({
     map.on("moveend", () => emitBounds(map));
     map.on("zoomend", () => emitBounds(map));
 
-    // Emit initial bounds
     emitBounds(map);
-
     mapRef.current = map;
 
     return () => {
@@ -84,6 +123,13 @@ export default function MapView({
       mapRef.current = null;
     };
   }, [emitBounds]);
+
+  // Keep properties ref up to date
+  useEffect(() => {
+    const pMap = new Map<string, Property>();
+    properties.forEach((p) => pMap.set(p.id, p));
+    propertiesMapRef.current = pMap;
+  }, [properties]);
 
   // Manage markers
   useEffect(() => {
@@ -93,7 +139,6 @@ export default function MapView({
     const currentIds = new Set(properties.map((p) => p.id));
     const existing = markersRef.current;
 
-    // Remove markers for properties no longer displayed
     existing.forEach((marker, id) => {
       if (!currentIds.has(id)) {
         marker.remove();
@@ -101,7 +146,6 @@ export default function MapView({
       }
     });
 
-    // Add or update markers
     properties.forEach((property) => {
       if (existing.has(property.id)) return;
 
@@ -114,9 +158,36 @@ export default function MapView({
         iconAnchor: [0, 0],
       });
 
+      const popup = L.popup({
+        closeButton: false,
+        maxWidth: 300,
+        minWidth: 280,
+        offset: [0, -8],
+        className: "property-popup",
+      }).setContent(buildPopupHTML(property));
+
       const marker = L.marker([property.lat, property.lng], { icon })
         .addTo(map)
-        .on("click", () => onPropertyClick(property));
+        .bindPopup(popup);
+
+      marker.on("click", () => {
+        map.setView([property.lat, property.lng], map.getZoom(), {
+          animate: true,
+        });
+      });
+
+      marker.on("popupopen", () => {
+        const popupEl = popup.getElement();
+        if (popupEl) {
+          const clickable = popupEl.querySelector(`[data-popup-id="${property.id}"]`);
+          if (clickable) {
+            clickable.addEventListener("click", () => {
+              map.closePopup();
+              onPropertyClick(property);
+            });
+          }
+        }
+      });
 
       const el = marker.getElement();
       if (el) {
@@ -138,14 +209,10 @@ export default function MapView({
 
       if (id === hoveredPropertyId || id === selectedPropertyId) {
         priceEl.classList.add("active");
-        if (marker.getElement()) {
-          marker.getElement()!.style.zIndex = "1000";
-        }
+        el.style.zIndex = "1000";
       } else {
         priceEl.classList.remove("active");
-        if (marker.getElement()) {
-          marker.getElement()!.style.zIndex = "";
-        }
+        el.style.zIndex = "";
       }
     });
   }, [hoveredPropertyId, selectedPropertyId]);
@@ -158,7 +225,5 @@ export default function MapView({
     });
   }, [flyToProperty]);
 
-  return (
-    <div ref={containerRef} className="w-full h-full" />
-  );
+  return <div ref={containerRef} className="w-full h-full" />;
 }
